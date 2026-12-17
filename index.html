@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Мессенджер Тройка</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #0b1120;
+            color: #f8fafc;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100dvh;
+        }
+        .app {
+            width: 100%;
+            max-width: 500px;
+            height: 100dvh;
+            background: #111827;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.7);
+        }
+        @media (min-width: 520px) {
+            .app { height: 92dvh; border-radius: 16px; overflow: hidden; border: 1px solid #1f2937; }
+        }
+        .header {
+            background: linear-gradient(135deg, #1d4ed8, #0284c7);
+            padding: 14px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            z-index: 10;
+        }
+        .brand { display: flex; align-items: center; gap: 10px; }
+        .logo {
+            width: 36px; height: 36px;
+            background: #ffffff;
+            color: #1d4ed8;
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 900; font-size: 20px;
+        }
+        .title-box h1 { font-size: 17px; font-weight: 700; letter-spacing: 0.3px; }
+        .title-box span { font-size: 12px; color: #bae6fd; display: block; }
+        .user-btn {
+            background: rgba(255, 255, 255, 0.18);
+            border: none;
+            color: #fff;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        #messages {
+            flex: 1;
+            padding: 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background-image: radial-gradient(#1f2937 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .msg {
+            padding: 10px 14px;
+            border-radius: 14px;
+            max-width: 80%;
+            word-wrap: break-word;
+            line-height: 1.4;
+            font-size: 15px;
+            position: relative;
+            animation: fadeIn 0.2s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+        .msg.mine {
+            background: #2563eb;
+            color: #ffffff;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+        .msg.other {
+            background: #1f2937;
+            color: #f3f4f6;
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+            border: 1px solid #374151;
+        }
+        .meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 4px;
+            font-size: 11px;
+        }
+        .author { font-weight: 700; color: #38bdf8; }
+        .msg.mine .author { color: #bfdbfe; }
+        .time { opacity: 0.65; font-size: 10px; }
+        .input-area {
+            display: flex;
+            padding: 12px;
+            background: #1f2937;
+            gap: 8px;
+            border-top: 1px solid #374151;
+        }
+        input {
+            flex: 1;
+            padding: 12px 16px;
+            border-radius: 24px;
+            border: 1px solid #374151;
+            background: #111827;
+            color: white;
+            outline: none;
+            font-size: 15px;
+        }
+        input:focus { border-color: #38bdf8; }
+        button.send {
+            width: 46px; height: 46px;
+            border: none;
+            border-radius: 50%;
+            background: #2563eb;
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+        }
+        button.send:active { transform: scale(0.95); }
+        .banner {
+            background: #78350f;
+            color: #fef3c7;
+            font-size: 12px;
+            padding: 8px 12px;
+            text-align: center;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <div class="header">
+            <div class="brand">
+                <div class="logo">3</div>
+                <div class="title-box">
+                    <h1>Тройка</h1>
+                    <span id="statusText">Общий канал • В сети</span>
+                </div>
+            </div>
+            <button class="user-btn" onclick="changeName()" id="userBadge">Имя</button>
+        </div>
+
+        <div class="banner" id="dbBanner">
+            ⚠️ Вставьте ссылку Firebase в строку DB_URL внутри кода, чтобы сообщения доходили другим людям!
+        </div>
+
+        <div id="messages"></div>
+
+        <form class="input-area" onsubmit="sendMessage(event)">
+            <input type="text" id="msgInput" placeholder="Сообщение в Тройку..." autocomplete="off">
+            <button type="submit" class="send" title="Отправить">➤</button>
+        </form>
+    </div>
+
+    <script>
+        // 1. ВСТАВЬТЕ СЮДА СВОЮ ССЫЛКУ ИЗ FIREBASE (без слеша в конце):
+        const DB_URL = "https://firebaseio.com";
+
+        let username = localStorage.getItem("troyka_user");
+        if (!username) {
+            username = prompt("Добро пожаловать в Тройку! Введите ваше имя:") || "Участник_" + Math.floor(Math.random() * 900 + 100);
+            localStorage.setItem("troyka_user", username);
+        }
+        document.getElementById("userBadge").textContent = username;
+
+        if (DB_URL.includes("ВАШ-ПРОЕКТ")) {
+            document.getElementById("dbBanner").style.display = "block";
+        }
+
+        const messagesDiv = document.getElementById("messages");
+        let lastCount = 0;
+
+        function changeName() {
+            const newName = prompt("Введите новое имя:", username);
+            if (newName && newName.trim()) {
+                username = newName.trim();
+                localStorage.setItem("troyka_user", username);
+                document.getElementById("userBadge").textContent = username;
+                lastCount = 0;
+                loadMessages();
+            }
+        }
+
+        function formatTime(ts) {
+            if (!ts) return "";
+            const d = new Date(ts);
+            return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        async function loadMessages() {
+            if (DB_URL.includes("ВАШ-ПРОЕКТ")) return;
+            try {
+                const res = await fetch(`${DB_URL}/troyka_messages.json`);
+                const data = await res.json();
+                if (!data) return;
+
+                const list = Object.values(data);
+                if (list.length === lastCount) return;
+                lastCount = list.length;
+
+                messagesDiv.innerHTML = "";
+                list.forEach(msg => {
+                    const isMine = msg.user === username;
+                    const div = document.createElement("div");
+                    div.className = "msg " + (isMine ? "mine" : "other");
+                    div.innerHTML = `
+                        <div class="meta">
+                            <span class="author">${escapeHtml(msg.user)}</span>
+                            <span class="time">${formatTime(msg.time)}</span>
+                        </div>
+                        <div>${escapeHtml(msg.text)}</div>
+                    `;
+                    messagesDiv.appendChild(div);
+                });
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            } catch (e) {
+                document.getElementById("statusText").textContent = "Ошибка связи с сервером";
+            }
+        }
+
+        async function sendMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById("msgInput");
+            const text = input.value.trim();
+            if (!text) return;
+
+            if (DB_URL.includes("ВАШ-ПРОЕКТ")) {
+                alert("Сначала вставьте ссылку от базы Firebase в код (строка DB_URL), чтобы чат заработал по сети!");
+                return;
+            }
+
+            input.value = "";
+            await fetch(`${DB_URL}/troyka_messages.json`, {
+                method: "POST",
+                body: JSON.stringify({
+                    user: username,
+                    text: text,
+                    time: Date.now()
+                })
+            });
+            loadMessages();
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        setInterval(loadMessages, 1500);
+        loadMessages();
+    </script>
+</body>
+</html>
