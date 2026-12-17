@@ -136,9 +136,20 @@
             background: #78350f;
             color: #fef3c7;
             font-size: 12px;
-            padding: 8px 12px;
+            padding: 10px 12px;
             text-align: center;
             display: none;
+            line-height: 1.4;
+        }
+        .banner button {
+            margin-top: 6px;
+            background: #d97706;
+            color: #fff;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
         }
     </style>
 </head>
@@ -156,7 +167,8 @@
         </div>
 
         <div class="banner" id="dbBanner">
-            ⚠️ Вставьте ссылку Firebase в строку DB_URL внутри кода, чтобы сообщения доходили другим людям!
+            <div>Сервер сообщений (Firebase) не подключен.</div>
+            <button onclick="setDbUrl()">Подключить ссылку Firebase</button>
         </div>
 
         <div id="messages"></div>
@@ -168,8 +180,7 @@
     </div>
 
     <script>
-        // 1. ВСТАВЬТЕ СЮДА СВОЮ ССЫЛКУ ИЗ FIREBASE (без слеша в конце):
-        const DB_URL = "https://firebaseio.com";
+        let DB_URL = localStorage.getItem("troyka_db_url") || "https://ВАШ-ПРОЕКТ-default-rtdb.firebaseio.com";
 
         let username = localStorage.getItem("troyka_user");
         if (!username) {
@@ -178,8 +189,24 @@
         }
         document.getElementById("userBadge").textContent = username;
 
-        if (DB_URL.includes("ВАШ-ПРОЕКТ")) {
-            document.getElementById("dbBanner").style.display = "block";
+        function checkDbBanner() {
+            if (DB_URL.includes("ВАШ-ПРОЕКТ") || !DB_URL.startsWith("http")) {
+                document.getElementById("dbBanner").style.display = "block";
+            } else {
+                document.getElementById("dbBanner").style.display = "none";
+            }
+        }
+        checkDbBanner();
+
+        function setDbUrl() {
+            const url = prompt("Вставьте ссылку на вашу базу Firebase (например, https://troyka-default-rtdb.firebaseio.com):");
+            if (url && url.trim().startsWith("http")) {
+                DB_URL = url.trim().replace(/\/+$/, "");
+                localStorage.setItem("troyka_db_url", DB_URL);
+                checkDbBanner();
+                lastCount = 0;
+                loadMessages();
+            }
         }
 
         const messagesDiv = document.getElementById("messages");
@@ -203,7 +230,7 @@
         }
 
         async function loadMessages() {
-            if (DB_URL.includes("ВАШ-ПРОЕКТ")) return;
+            if (DB_URL.includes("ВАШ-ПРОЕКТ") || !DB_URL.startsWith("http")) return;
             try {
                 const res = await fetch(`${DB_URL}/troyka_messages.json`);
                 const data = await res.json();
@@ -239,8 +266,8 @@
             const text = input.value.trim();
             if (!text) return;
 
-            if (DB_URL.includes("ВАШ-ПРОЕКТ")) {
-                alert("Сначала вставьте ссылку от базы Firebase в код (строка DB_URL), чтобы чат заработал по сети!");
+            if (DB_URL.includes("ВАШ-ПРОЕКТ") || !DB_URL.startsWith("http")) {
+                setDbUrl();
                 return;
             }
 
